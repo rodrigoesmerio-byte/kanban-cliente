@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: products_db
+    // Document ID: REF (string)
+    // Fields:
+    //   - description: string (required)
+    //   - unit: string (optional)
+    //   - location: string (optional)
+    //
+    // Collection: locations_db
+    // Document ID: Location Code (string)
+    // Fields:
+    //   - description: string (optional)
+    //
+    // Collection: kanban_board
+    // Document ID: Auto-generated
+    // Fields:
+    //   - ref: string (required)
+    //   - description: string (required)
+    //   - status: string (required, enum: AGUARDANDO, PRONTA, EM_FALTA, PROXIMA_SEMANA)
+    //   - obs: string (optional)
+    //   - createdAt: number (optional)
+    //   - isNew: boolean (optional)
+    //   - movedToProntaAt: number (optional)
+    //   - location: string (optional)
+    //
+    // Collection: production_stats
+    // Document ID: Auto-generated
+    // Fields:
+    //   - productId: string (required)
+    //   - ref: string (required)
+    //   - description: string (required)
+    //   - quantity: number (required)
+    //   - movedAt: number (required)
+    //   - userId: string (required)
+    //   - leadTimeMs: number (optional)
+    //   - obs: string (optional)
+    //
+    // Collection: audit_logs
+    // Document ID: Auto-generated
+    // Fields:
+    //   - kanbanItemId: string (required)
+    //   - ref: string (required)
+    //   - action: string (required, enum: CREATED, MOVED, UPDATED, DELETED)
+    //   - fromStatus: string (optional)
+    //   - toStatus: string (optional)
+    //   - userId: string (required)
+    //   - userEmail: string (optional)
+    //   - timestamp: number (required)
+    //   - details: string (optional)
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidProductDB(data) {
+      return data.keys().hasAll(['description']) &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 2000 &&
+             (!('unit' in data) || data.unit == null || (data.unit is string && data.unit.size() <= 500)) &&
+             (!('location' in data) || data.location == null || (data.location is string && data.location.size() <= 500));
+    }
+
+    function isValidLocationDB(data) {
+      return (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 2000)) &&
+             (!('code' in data) || data.code == null || (data.code is string && data.code.size() <= 500)) &&
+             (!('location' in data) || data.location == null || (data.location is string && data.location.size() <= 500));
+    }
+
+    function isValidKanbanItem(data) {
+      let validStatuses = ['AGUARDANDO', 'PRONTA', 'EM_FALTA', 'PROXIMA_SEMANA'];
+      return data.keys().hasAll(['ref', 'description', 'status']) &&
+             data.ref is string && data.ref.size() > 0 && data.ref.size() <= 500 &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 2000 &&
+             data.status in validStatuses &&
+             (!('obs' in data) || data.obs == null || (data.obs is string && data.obs.size() <= 2000)) &&
+             (!('createdAt' in data) || data.createdAt == null || data.createdAt is number) &&
+             (!('isNew' in data) || data.isNew == null || data.isNew is bool) &&
+             (!('movedToProntaAt' in data) || data.movedToProntaAt == null || data.movedToProntaAt is number) &&
+             (!('location' in data) || data.location == null || (data.location is string && data.location.size() <= 500));
+    }
+
+    function isValidProductionStat(data) {
+      return data.keys().hasAll(['productId', 'ref', 'description', 'quantity', 'movedAt', 'userId']) &&
+             data.productId is string && data.productId.size() > 0 && data.productId.size() <= 500 &&
+             data.ref is string && data.ref.size() > 0 && data.ref.size() <= 500 &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 2000 &&
+             data.quantity is number && data.quantity > 0 &&
+             data.movedAt is number &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 500 &&
+             (!('leadTimeMs' in data) || data.leadTimeMs == null || data.leadTimeMs is number) &&
+             (!('obs' in data) || data.obs == null || (data.obs is string && data.obs.size() <= 2000)) &&
+             (!('terminalId' in data) || data.terminalId == null || (data.terminalId is string && data.terminalId.size() <= 500));
+    }
+
+    function isValidAuditLog(data) {
+      let validActions = ['CREATED', 'MOVED', 'UPDATED', 'DELETED'];
+      return data.keys().hasAll(['kanbanItemId', 'ref', 'action', 'userId', 'timestamp']) &&
+             data.kanbanItemId is string && data.kanbanItemId.size() > 0 && data.kanbanItemId.size() <= 500 &&
+             data.ref is string && data.ref.size() > 0 && data.ref.size() <= 500 &&
+             data.action in validActions &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 500 &&
+             data.timestamp is number &&
+             (!('fromStatus' in data) || data.fromStatus == null || (data.fromStatus is string && data.fromStatus.size() <= 500)) &&
+             (!('toStatus' in data) || data.toStatus == null || (data.toStatus is string && data.toStatus.size() <= 500)) &&
+             (!('userEmail' in data) || data.userEmail == null || (data.userEmail is string && data.userEmail.size() <= 500)) &&
+             (!('details' in data) || data.details == null || (data.details is string && data.details.size() <= 2000)) &&
+             (!('terminalId' in data) || data.terminalId == null || (data.terminalId is string && data.terminalId.size() <= 500));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'role', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 500 &&
+             data.role is string &&
+             data.createdAt is number &&
+             (!('terminalId' in data) || data.terminalId == null || (data.terminalId is string && data.terminalId.size() <= 500)) &&
+             (!('password' in data) || data.password == null || (data.password is string && data.password.size() <= 500));
+    }
+
+    match /products_db/{refId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidProductDB(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /locations_db/{locationId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidLocationDB(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /users_db/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidUser(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /kanban_board/{refId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidKanbanItem(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /production_stats/{statId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidProductionStat(request.resource.data);
+      allow update: if isAuthenticated() && isValidProductionStat(request.resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity']);
+      allow delete: if isAuthenticated();
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidAuditLog(request.resource.data);
+      allow update, delete: if false; // Audit logs should be immutable
+    }
+
+    match /settings/{docId} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

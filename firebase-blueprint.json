@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "ProductDB": {
+      "title": "ProductDB",
+      "description": "Master list of products from the TXT file",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "unit": { "type": "string" },
+        "location": { "type": "string" },
+        "barcode": { "type": "string" }
+      },
+      "required": ["description"]
+    },
+    "LocationDB": {
+      "title": "LocationDB",
+      "description": "Master list of physical locations",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" }
+      }
+    },
+    "KanbanItem": {
+      "title": "KanbanItem",
+      "description": "Item currently on the Kanban board",
+      "type": "object",
+      "properties": {
+        "ref": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["AGUARDANDO", "PRONTA", "EM_FALTA", "PROXIMA_SEMANA"] },
+        "obs": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "isNew": { "type": "boolean" },
+        "movedToProntaAt": { "type": "number" },
+        "location": { "type": "string" },
+        "barcode": { "type": "string" },
+        "attachment": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "type": { "type": "string" },
+            "content": { "type": "string" }
+          }
+        }
+      },
+      "required": ["ref", "description", "status"]
+    },
+    "ProductionStat": {
+      "title": "ProductionStat",
+      "description": "Statistics for items moved to PRONTA",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "ref": { "type": "string" },
+        "description": { "type": "string" },
+        "quantity": { "type": "number" },
+        "movedAt": { "type": "number" },
+        "userId": { "type": "string" },
+        "leadTimeMs": { "type": "number" },
+        "obs": { "type": "string" }
+      },
+      "required": ["productId", "ref", "description", "quantity", "movedAt", "userId"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Log of actions performed on kanban items",
+      "type": "object",
+      "properties": {
+        "kanbanItemId": { "type": "string" },
+        "ref": { "type": "string" },
+        "action": { "type": "string", "enum": ["CREATED", "MOVED", "UPDATED", "DELETED"] },
+        "fromStatus": { "type": "string" },
+        "toStatus": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "details": { "type": "string" }
+      },
+      "required": ["kanbanItemId", "ref", "action", "userId", "timestamp"]
+    },
+    "DBUser": {
+      "title": "DBUser",
+      "description": "Operator/User registered in the system",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "terminalId": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["name", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products_db/{refId}": {
+      "schema": { "$ref": "#/entities/ProductDB" },
+      "description": "Master product database"
+    },
+    "/locations_db/{locationId}": {
+      "schema": { "$ref": "#/entities/LocationDB" },
+      "description": "Master locations database"
+    },
+    "/users_db/{userId}": {
+      "schema": { "$ref": "#/entities/DBUser" },
+      "description": "Master users/operators database"
+    },
+    "/kanban_board/{refId}": {
+      "schema": { "$ref": "#/entities/KanbanItem" },
+      "description": "Active kanban board items"
+    },
+    "/production_stats/{statId}": {
+      "schema": { "$ref": "#/entities/ProductionStat" },
+      "description": "Production statistics"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit logs for kanban items"
+    }
+  }
+}
